@@ -7,14 +7,14 @@
 
 **A two-board Cortex-M4 system that detects people standing too close to a
 railway platform edge, escalates the alert as they get closer, and silences
-itself when a train arrives — because passengers have to approach the edge to
+itself when a train arrives, because passengers have to approach the edge to
 board.**
 
 Built and tested on a scale model with a scanning LiDAR, three infrared
 sensors, a servo, an RGB LED and a buzzer. Across 55 trials it detected the
 person in **29 of 30 trials where someone was present**, with **no false alarms
 in the 25 trials where nothing should have triggered**. The single miss was in
-the red zone — the most dangerous one — and §"What I found" below is about why.
+the red zone (the most dangerous one) and §"What I found" below is about why.
 
 ![The system on the scale model](docs/figures/model-photo.png)
 
