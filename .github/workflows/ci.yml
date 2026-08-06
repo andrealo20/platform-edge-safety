@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install toolchain (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+
+      - name: Install toolchain (macOS)
+        if: runner.os == 'macOS'
+        run: brew install --cask gcc-arm-embedded
+
+      - run: arm-none-eabi-gcc --version | head -1
+
+      - name: Build both boards
+        run: make -j2
+
+      - name: Report sizes
+        run: arm-none-eabi-size build/sensing/sensing.elf build/alert/alert.elf
+
+      - name: Firmware must fit the device
+        run: |
+          # STM32F429ZI: 2 MB flash, 256 kB SRAM.  This holds for any toolchain.
+          fits() {
+            f=$1
+            if [ ! -f "$f" ]; then
+              echo "::error::$f was not produced by the build"
+              exit 1
+            fi
+            t=$(arm-none-eabi-size "$f" | awk 'NR==2 {print $1}')
+            d=$(arm-none-eabi-size "$f" | awk 'NR==2 {print $2}')
+            b=$(arm-none-eabi-size "$f" | awk 'NR==2 {print $3}')
+            flash=$((t + d)); ram=$((d + b))
+            echo "$f: flash $flash / 2097152, ram $ram / 262144"
+            if [ "$flash" -gt 2097152 ] || [ "$ram" -gt 262144 ]; then
+              echo "::error::$f does not fit the device"
+              exit 1
+            fi
+          }
+          fits build/sensing/sensing.elf
+          fits build/alert/alert.elf
+
+      - name: Section sizes match the reference build
+        if: runner.os == 'Linux'
+        run: |
+          # Only meaningful against a pinned toolchain: section sizes are a
+          # property of the compiler and libc, not of the sources.  The
+          # reference is arm-none-eabi-gcc 13.2 with Debian's newlib, which is
+          # what the numbers in the README were taken with.  The macOS leg of
+          # this matrix links a different newlib and legitimately differs.
+          check() {
+            got=$(arm-none-eabi-size "$1" | awk 'NR==2 {print $1, $2, $3}')
+            echo "$1: $got"
+            if [ "$got" != "$2" ]; then
+              echo "::error::$1 changed against the reference build: expected [$2], got [$got]"
+              exit 1
+            fi
+          }
+          check build/sensing/sensing.elf "55528 188 3396"
+          check build/alert/alert.elf "49632 184 2696"
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: firmware-${{ matrix.os }}
+          path: |
+            build/*/*.elf
+            build/*/*.map

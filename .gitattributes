@@ -1,0 +1,5 @@
+# ST's HAL, CMSIS, BSP and font tables are vendored unmodified.  Marking them
+# keeps GitHub's language statistics about the firmware written for this
+# project rather than about STMicroelectronics' driver library.
+Drivers/**   linguist-vendored
+Utilities/** linguist-vendored
